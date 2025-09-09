@@ -14,9 +14,31 @@ public class Main {
     }
 
     public static void main(String[] args) throws InterruptedException {
+        Thread threadLogger = new Thread(() -> {
+            while (!Thread.interrupted()) {
+                synchronized (sizeToFreq){
+                    try {
+                        sizeToFreq.wait();
+                    } catch (InterruptedException e) {}
+                    
+                    int maxKey = 0;
+                    int maxValue = 0;
+                    for ( int k: sizeToFreq.keySet() ) {
+                        if (sizeToFreq.get(k) > maxValue) {
+                            maxKey = k;
+                            maxValue = sizeToFreq.get(k);
+                        }
+                    }
+                    System.out.println("Промежуточный итог: Самое частое количество повторений " + maxKey + ", встретилось " + maxValue + " раз.");
+                }
+            }
+        });
+        threadLogger.start();
+
 
         List<Thread> threads = new ArrayList<>();
         for (int i = 0; i < 1000; i++) {
+            int finalI = i;
             Thread thread = new Thread(() -> {
                 String route = generateRoute("RLRFR", 100);
                 int count = (int) route.chars().filter( p -> p == 'R' ).count();
@@ -25,6 +47,9 @@ public class Main {
                 synchronized (sizeToFreq) {
                     sizeToFreq.putIfAbsent(count, 0);
                     sizeToFreq.put(count, sizeToFreq.get(count) + 1);
+                    if(finalI % 10 == 0) { // не хочу всю тысячу раз делать вывод
+                        sizeToFreq.notify();
+                    }
                 }
             });
             threads.add(thread);
@@ -34,6 +59,7 @@ public class Main {
         for (Thread thread : threads) {
             thread.join();
         }
+        threadLogger.interrupt();
 
         int maxKey = 0;
         int maxValue = 0;
